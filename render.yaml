@@ -1,0 +1,19 @@
+# Déploiement Render.com — Caisse Brothers
+# Blueprint : Render crée le service web automatiquement depuis ce fichier.
+services:
+  - type: web
+    name: brothers-caisse
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      # Base SQLite hébergée sur Turso (à renseigner dans le dashboard Render)
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      # Secret de session (généré automatiquement par Render, garde les connexions valides)
+      - key: SESSION_SECRET
+        generateValue: true

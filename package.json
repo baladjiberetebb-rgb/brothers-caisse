@@ -1,0 +1,15 @@
+{
+  "name": "brothers-caisse",
+  "version": "1.0.0",
+  "description": "Application de gestion de la caisse du groupe Brothers (cotisations, soutiens, bilan mensuel)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2"
+  }
+}

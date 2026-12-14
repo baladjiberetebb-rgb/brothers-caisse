@@ -1,0 +1,19 @@
+# Configuration Fly.io — Caisse Brothers
+# Documentation : https://fly.io/docs/
+
+app = "brothers-caisse"
+primary_region = "cdg"
+
+[build]
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+# Volume persistant pour la base SQLite
+[[mounts]]
+  source = "brothers_data"
+  destination = "/app/data"

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caisse Brothers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤝</text></svg>" />
+</head>
+<body>
+
+  <!-- ======================= ÉCRAN DE CONNEXION ======================= -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand">
+        <div class="brand-logo">🤝</div>
+        <h1>Caisse <span>Brothers</span></h1>
+        <p class="brand-sub">Gestion des cotisations et du fonds solidaire</p>
+      </div>
+
+      <div id="auth-step-phone">
+        <label class="field-label" for="auth-phone">Numéro de téléphone</label>
+        <input id="auth-phone" class="input" type="tel" placeholder="Ex : 600000001" autocomplete="username" />
+        <button id="btn-check-phone" class="btn btn-primary btn-block">Continuer</button>
+        <p class="hint">Utilisez le numéro fourni par l'administrateur.</p>
+      </div>
+
+      <div id="auth-step-password" class="hidden">
+        <p class="welcome-back">Bonjour <strong id="auth-name"></strong></p>
+        <label class="field-label" for="auth-password">Mot de passe</label>
+        <input id="auth-password" class="input" type="password" placeholder="Votre mot de passe" autocomplete="current-password" />
+        <button id="btn-login" class="btn btn-primary btn-block">Se connecter</button>
+        <button id="btn-back-phone" class="btn btn-ghost btn-block">← Changer de numéro</button>
+      </div>
+
+      <div id="auth-step-create" class="hidden">
+        <p class="welcome-back">Première connexion de <strong id="create-name"></strong></p>
+        <p class="hint">Créez votre mot de passe personnel. Il ne sera connu que de vous.</p>
+        <label class="field-label" for="create-password">Mot de passe</label>
+        <input id="create-password" class="input" type="password" placeholder="Au moins 4 caractères" />
+        <label class="field-label" for="create-password2">Confirmer le mot de passe</label>
+        <input id="create-password2" class="input" type="password" placeholder="Répétez le mot de passe" />
+        <button id="btn-create" class="btn btn-primary btn-block">Créer mon mot de passe</button>
+        <button id="btn-back-phone2" class="btn btn-ghost btn-block">← Changer de numéro</button>
+      </div>
+
+      <div id="auth-error" class="auth-error hidden"></div>
+    </div>
+  </div>
+
+  <!-- ======================= APPLICATION ======================= -->
+  <div id="app-screen" class="app-screen hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-mini">🤝</div>
+        <div>
+          <div class="topbar-title">Caisse <span id="group-name">Brothers</span></div>
+          <div class="topbar-sub" id="current-month-label"></div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="user-chip">
+          <div class="user-avatar" id="user-avatar"></div>
+          <div class="user-meta">
+            <div class="user-name" id="user-name"></div>
+            <div class="user-role" id="user-role"></div>
+          </div>
+        </div>
+        <button id="btn-logout" class="btn btn-ghost btn-sm">Déconnexion</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs"></nav>
+
+    <main class="content">
+      <div id="flash" class="flash hidden"></div>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+
+  <!-- Modal générique -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
