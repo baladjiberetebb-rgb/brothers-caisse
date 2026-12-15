@@ -76,6 +76,14 @@ function requireRole(...roles) {
 const isAdmin = requireRole('admin');
 const isFinance = requireRole('admin', 'comptable');
 
+// Notifier tous les autres administrateurs d'une action effectuée par un admin.
+async function notifyAdmins(actorId, title, body) {
+  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [actorId]);
+  for (const a of admins) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)', [a.id, title, body, 'admin']);
+  }
+}
+
 function monthList(fromMonth, toMonth) {
   // Retourne la liste des mois 'YYYY-MM' de fromMonth à toMonth inclus.
   const [fy, fm] = fromMonth.split('-').map(Number);
@@ -176,6 +184,7 @@ app.post('/api/members', requireAuth, isAdmin, ah(async (req, res) => {
     'INSERT INTO users (name, phone, role, join_month) VALUES (?, ?, ?, ?)',
     [name, phone, role, join_month]
   );
+  await notifyAdmins(req.user.id, '👤 Nouveau membre ajouté', `${req.user.name} a ajouté le membre « ${name} » (${phone}, rôle : ${role}).`);
   res.status(201).json(await getUserById(info.lastInsertRowid));
 }));
 
@@ -241,10 +250,12 @@ app.post('/api/cotisations', requireAuth, isFinance, ah(async (req, res) => {
   }
   if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'Mois invalide (format AAAA-MM).' });
   if (!(amount > 0)) return res.status(400).json({ error: 'Montant invalide.' });
+  const member = await get('SELECT name FROM users WHERE id = ?', [user_id]);
   const info = await run(
     'INSERT INTO cotisations (user_id, month, amount, date, note, recorded_by) VALUES (?, ?, ?, ?, ?, ?)',
     [user_id, month, amount, date, note, req.user.id]
   );
+  await notifyAdmins(req.user.id, '💰 Cotisation enregistrée', `${req.user.name} a enregistré une cotisation de ${amount} pour ${member ? member.name : 'membre #' + user_id} (${month}).`);
   res.status(201).json(await get('SELECT * FROM cotisations WHERE id = ?', [info.lastInsertRowid]));
 }));
 
@@ -294,6 +305,8 @@ app.post('/api/operations', requireAuth, isFinance, ah(async (req, res) => {
     'INSERT INTO operations (type, beneficiary, amount, date, label, recorded_by) VALUES (?, ?, ?, ?, ?, ?)',
     [type, beneficiary, amount, date, label, req.user.id]
   );
+  const benName = beneficiary ? (await get('SELECT name FROM users WHERE id = ?', [beneficiary])) : null;
+  await notifyAdmins(req.user.id, '🧾 Sortie de caisse enregistrée', `${req.user.name} a enregistré une sortie : ${OP_LABELS[type]} de ${amount}${benName ? ' pour ' + benName.name : ''}${label ? ' (« ' + label + ' »)' : ''} (${date}).`);
   res.status(201).json(await get('SELECT * FROM operations WHERE id = ?', [info.lastInsertRowid]));
 }));
 
@@ -486,12 +499,7 @@ app.post('/api/rules', requireAuth, isAdmin, ah(async (req, res) => {
     'INSERT INTO rules (title, text, rule_date, created_by) VALUES (?, ?, ?, ?)',
     [title, text, rule_date, req.user.id]
   );
-  // Notifier les autres administrateurs
-  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
-  for (const a of admins) {
-    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
-      [a.id, '📜 Nouvelle règle ajoutée', `${req.user.name} a ajouté la règle « ${title} » (du ${rule_date}).`, 'rule']);
-  }
+  await notifyAdmins(req.user.id, '📜 Nouvelle règle ajoutée', `${req.user.name} a ajouté la règle « ${title} » (du ${rule_date}).`);
   res.status(201).json(await get(
     `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
     [info.lastInsertRowid]
@@ -512,12 +520,7 @@ app.patch('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
     "UPDATE rules SET title = ?, text = ?, rule_date = ?, updated_at = datetime('now') WHERE id = ?",
     [title, text, rule_date, id]
   );
-  // Notifier les autres administrateurs
-  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
-  for (const a of admins) {
-    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
-      [a.id, '📜 Règle modifiée', `${req.user.name} a modifié la règle « ${title} » (du ${rule_date}).`, 'rule']);
-  }
+  await notifyAdmins(req.user.id, '📜 Règle modifiée', `${req.user.name} a modifié la règle « ${title} » (du ${rule_date}).`);
   res.json(await get(
     `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
     [id]
@@ -529,12 +532,7 @@ app.delete('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
   const rule = await get('SELECT id, title, rule_date FROM rules WHERE id = ?', [id]);
   if (!rule) return res.status(404).json({ error: 'Règle introuvable.' });
   await run('DELETE FROM rules WHERE id = ?', [id]);
-  // Notifier les autres administrateurs
-  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
-  for (const a of admins) {
-    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
-      [a.id, '📜 Règle supprimée', `${req.user.name} a supprimé la règle « ${rule.title} » (du ${rule.rule_date}).`, 'rule']);
-  }
+  await notifyAdmins(req.user.id, '📜 Règle supprimée', `${req.user.name} a supprimé la règle « ${rule.title} » (du ${rule.rule_date}).`);
   res.json({ ok: true });
 }));
 
