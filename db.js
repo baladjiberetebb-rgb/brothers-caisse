@@ -101,10 +101,21 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS rules (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  title      TEXT    NOT NULL,
+  text       TEXT    NOT NULL,
+  rule_date  TEXT    NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_cotis_user  ON cotisations(user_id);
 CREATE INDEX IF NOT EXISTS idx_cotis_month ON cotisations(month);
 CREATE INDEX IF NOT EXISTS idx_ops_date    ON operations(date);
 CREATE INDEX IF NOT EXISTS idx_notif_user  ON notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_rules_date  ON rules(rule_date);
 `;
 
 // ---------------------------------------------------------------------------

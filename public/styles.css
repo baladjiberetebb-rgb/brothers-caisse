@@ -386,6 +386,29 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .queue-item.current .pos-num { background: var(--gold-400); color: #fff; }
 
+/* ===================== RÈGLES & ACCORDS ===================== */
+.rules-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 760px) { .rules-grid { grid-template-columns: 1fr; } }
+.rule-card { display: flex; flex-direction: column; gap: 12px; }
+.rule-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rule-title { font-size: 16px; font-weight: 700; color: var(--slate-800); letter-spacing: -.2px; }
+.rule-text { font-size: 14px; color: var(--slate-600); line-height: 1.6; white-space: pre-line; flex: 1; }
+.rule-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; border-top: 1px solid var(--slate-100); padding-top: 12px;
+}
+.rule-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.rule-share-list {
+  max-height: 320px; overflow-y: auto; border: 1px solid var(--slate-100);
+  border-radius: var(--radius-sm); padding: 6px;
+}
+.rule-share-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 8px; font-size: 14px; cursor: pointer;
+}
+.rule-share-item:hover { background: var(--slate-50); }
+.rule-share-item .muted { margin-left: auto; }
+
 /* ===================== IMPRESSION ===================== */
 @media print {
   .topbar, .tabs, .month-nav, #flash, #modal-backdrop, #notif-bell,

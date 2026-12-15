@@ -261,13 +261,14 @@ async function openNotifications() {
 
 function tabsFor(role) {
   const common = [{ id: 'me', label: 'Mon espace' }, { id: 'bilan', label: 'Bilan mensuel' }];
-  if (role === 'membre') return [{ id: 'me', label: 'Mon espace' }, { id: 'bilan', label: 'Caisse' }];
+  if (role === 'membre') return [{ id: 'me', label: 'Mon espace' }, { id: 'rules', label: 'Règles & accords' }, { id: 'bilan', label: 'Caisse' }];
   const finance = [
     { id: 'dashboard', label: 'Tableau de bord' },
     { id: 'cotisations', label: 'Cotisations' },
     { id: 'operations', label: 'Soutiens & dépenses' },
     { id: 'bilan', label: 'Bilan mensuel' },
-    { id: 'status', label: 'Retards / Avances' }
+    { id: 'status', label: 'Retards / Avances' },
+    { id: 'rules', label: 'Règles & accords' }
   ];
   if (role === 'admin') finance.push({ id: 'members', label: 'Membres' }, { id: 'settings', label: 'Paramètres' });
   if (role === 'comptable') finance.push({ id: 'members', label: 'Membres' });
@@ -297,6 +298,7 @@ async function render() {
       status: renderStatus,
       members: renderMembers,
       settings: renderSettings,
+      rules: renderRules,
       me: renderMySpace
     };
     await renderers[state.tab]();
@@ -1013,6 +1015,123 @@ async function renderMySpace() {
       </table></div>` : '<div class="empty">Aucune cotisation enregistrée.</div>'}
     </div>
   `;
+}
+
+/* =========================================================================
+   RÈGLES & ACCORDS
+   Lisibles par tous les membres, modifiables par les administrateurs seulement.
+   ========================================================================= */
+async function renderRules() {
+  const rules = await api('/rules');
+  const isAdmin = state.user.role === 'admin';
+  el('view').innerHTML = `
+    <div class="page-head">
+      <div>
+        <div class="page-title">📜 Règles & accords</div>
+        <div class="page-desc">${rules.length} règle(s) · consultables par tous les membres${isAdmin ? ' · la modification est réservée aux administrateurs' : ''}</div>
+      </div>
+      ${isAdmin ? '<button class="btn btn-primary btn-sm" id="add-rule">+ Ajouter une règle</button>' : ''}
+    </div>
+    ${rules.length
+      ? `<div class="rules-grid">${rules.map(r => ruleCard(r, isAdmin)).join('')}</div>`
+      : '<div class="card"><div class="empty">Aucune règle enregistrée pour le moment.</div></div>'}
+  `;
+  if (!isAdmin) return;
+  el('add-rule').addEventListener('click', () => ruleModal(null));
+  el('view').querySelectorAll('[data-edit-rule]').forEach(b => b.addEventListener('click', () => {
+    ruleModal(rules.find(r => r.id === Number(b.dataset.editRule)));
+  }));
+  el('view').querySelectorAll('[data-del-rule]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Supprimer définitivement cette règle ?')) return;
+    try { await api('/rules/' + b.dataset.delRule, { method: 'DELETE' }); flash('Règle supprimée.'); render(); }
+    catch (e) { flash(e.message, 'err'); }
+  }));
+  el('view').querySelectorAll('[data-share-rule]').forEach(b => b.addEventListener('click', () => {
+    shareRuleModal(rules.find(r => r.id === Number(b.dataset.shareRule)));
+  }));
+}
+
+function ruleCard(r, isAdmin) {
+  return `
+    <div class="card rule-card">
+      <div class="rule-head">
+        <div class="rule-title">${escapeHtml(r.title)}</div>
+        <span class="badge badge-gold">📅 ${r.rule_date}</span>
+      </div>
+      <div class="rule-text">${escapeHtml(r.text)}</div>
+      <div class="rule-foot">
+        <span class="muted">Par ${escapeHtml(r.author_name || '—')}${r.updated_at ? ' · modifiée le ' + new Date(r.updated_at).toLocaleDateString('fr-FR') : ''}</span>
+        ${isAdmin ? `<div class="rule-actions">
+          <button class="btn btn-ghost btn-xs" data-share-rule="${r.id}">📤 Partager</button>
+          <button class="btn btn-ghost btn-xs" data-edit-rule="${r.id}">Modifier</button>
+          <button class="btn btn-danger btn-xs" data-del-rule="${r.id}">Suppr.</button>
+        </div>` : ''}
+      </div>
+    </div>`;
+}
+
+function ruleModal(r) {
+  const editing = !!r;
+  openModal(`
+    <h3>${editing ? 'Modifier la règle' : 'Nouvelle règle'}</h3>
+    <p class="modal-desc">Les règles sont visibles par tous les membres, mais seuls les administrateurs peuvent les modifier.</p>
+    <label class="field-label">Titre</label>
+    <input class="input" id="rule-title" value="${editing ? escapeHtml(r.title) : ''}" placeholder="Ex : Cotisation mensuelle">
+    <label class="field-label">Date de la règle</label>
+    <input type="date" class="input" id="rule-date" value="${editing ? r.rule_date : new Date().toISOString().slice(0, 10)}">
+    <label class="field-label">Texte de la règle</label>
+    <textarea class="input" id="rule-text" rows="6" placeholder="Décrivez la règle ou l'accord...">${editing ? escapeHtml(r.text) : ''}</textarea>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rule-cancel">Annuler</button>
+      <button class="btn btn-primary" id="rule-save">${editing ? 'Enregistrer' : 'Ajouter'}</button>
+    </div>
+  `);
+  el('rule-cancel').addEventListener('click', closeModal);
+  el('rule-save').addEventListener('click', async () => {
+    const body = { title: el('rule-title').value, rule_date: el('rule-date').value, text: el('rule-text').value };
+    try {
+      if (editing) await api('/rules/' + r.id, { method: 'PATCH', body });
+      else await api('/rules', { method: 'POST', body });
+      closeModal(); flash(editing ? 'Règle modifiée.' : 'Règle ajoutée.'); render();
+    } catch (e) { flash(e.message, 'err'); }
+  });
+}
+
+async function shareRuleModal(rule) {
+  const members = await api('/members');
+  const active = members.filter(m => m.status === 'active');
+  openModal(`
+    <h3>Partager la règle</h3>
+    <p class="modal-desc">Envoyez « ${escapeHtml(rule.title)} » en privé. Chaque membre sélectionné recevra une notification personnelle.</p>
+    <div class="modal-actions" style="justify-content:flex-start;margin-bottom:8px">
+      <button class="btn btn-ghost btn-xs" id="rule-selall">Tout sélectionner</button>
+      <button class="btn btn-ghost btn-xs" id="rule-selnone">Tout désélectionner</button>
+    </div>
+    <div class="rule-share-list">
+      ${active.length ? active.map(m => `
+        <label class="rule-share-item">
+          <input type="checkbox" data-uid="${m.id}" checked>
+          <span>${escapeHtml(m.name)}</span>
+          <span class="muted">${m.phone}</span>
+        </label>`).join('') : '<div class="empty">Aucun membre actif.</div>'}
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rule-share-cancel">Annuler</button>
+      <button class="btn btn-primary" id="rule-share-send">Partager</button>
+    </div>
+  `);
+  el('rule-share-cancel').addEventListener('click', closeModal);
+  el('rule-selall').addEventListener('click', () => el('modal').querySelectorAll('[data-uid]').forEach(c => { c.checked = true; }));
+  el('rule-selnone').addEventListener('click', () => el('modal').querySelectorAll('[data-uid]').forEach(c => { c.checked = false; }));
+  el('rule-share-send').addEventListener('click', async () => {
+    const user_ids = [...el('modal').querySelectorAll('[data-uid]:checked')].map(c => Number(c.dataset.uid));
+    if (!user_ids.length) return flash('Sélectionnez au moins un membre.', 'err');
+    try {
+      const r = await api('/rules/' + rule.id + '/share', { method: 'POST', body: { user_ids } });
+      closeModal(); flash(`Règle partagée en privé à ${r.shared} membre(s).`);
+      await fetchNotifications();
+    } catch (e) { flash(e.message, 'err'); }
+  });
 }
 
 /* =========================================================================

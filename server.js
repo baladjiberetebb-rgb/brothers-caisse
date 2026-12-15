@@ -463,6 +463,90 @@ app.post('/api/notifications/send-reminders', requireAuth, isFinance, ah(async (
 }));
 
 // ---------------------------------------------------------------------------
+// Règles et accords du groupe
+// Lecture pour tous les membres, modification réservée aux administrateurs.
+// ---------------------------------------------------------------------------
+app.get('/api/rules', requireAuth, ah(async (req, res) => {
+  const rows = await all(
+    `SELECT r.*, u.name AS author_name FROM rules r
+     LEFT JOIN users u ON u.id = r.created_by
+     ORDER BY r.rule_date DESC, r.id DESC`
+  );
+  res.json(rows);
+}));
+
+app.post('/api/rules', requireAuth, isAdmin, ah(async (req, res) => {
+  const title = String(req.body.title || '').trim();
+  const text = String(req.body.text || '').trim();
+  const rule_date = String(req.body.rule_date || new Date().toISOString().slice(0, 10)).trim();
+  if (!title) return res.status(400).json({ error: 'Le titre de la règle est obligatoire.' });
+  if (!text) return res.status(400).json({ error: 'Le texte de la règle est obligatoire.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rule_date)) return res.status(400).json({ error: 'Date invalide.' });
+  const info = await run(
+    'INSERT INTO rules (title, text, rule_date, created_by) VALUES (?, ?, ?, ?)',
+    [title, text, rule_date, req.user.id]
+  );
+  res.status(201).json(await get(
+    `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
+    [info.lastInsertRowid]
+  ));
+}));
+
+app.patch('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const rule = await get('SELECT * FROM rules WHERE id = ?', [id]);
+  if (!rule) return res.status(404).json({ error: 'Règle introuvable.' });
+  const title = req.body.title !== undefined ? String(req.body.title).trim() : rule.title;
+  const text = req.body.text !== undefined ? String(req.body.text).trim() : rule.text;
+  const rule_date = req.body.rule_date !== undefined ? String(req.body.rule_date).trim() : rule.rule_date;
+  if (!title) return res.status(400).json({ error: 'Le titre de la règle est obligatoire.' });
+  if (!text) return res.status(400).json({ error: 'Le texte de la règle est obligatoire.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rule_date)) return res.status(400).json({ error: 'Date invalide.' });
+  await run(
+    "UPDATE rules SET title = ?, text = ?, rule_date = ?, updated_at = datetime('now') WHERE id = ?",
+    [title, text, rule_date, id]
+  );
+  res.json(await get(
+    `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
+    [id]
+  ));
+}));
+
+app.delete('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const rule = await get('SELECT id FROM rules WHERE id = ?', [id]);
+  if (!rule) return res.status(404).json({ error: 'Règle introuvable.' });
+  await run('DELETE FROM rules WHERE id = ?', [id]);
+  res.json({ ok: true });
+}));
+
+// Partage privé d'une règle : crée une notification personnelle pour chaque
+// destinataire. Si aucun destinataire n'est précisé -> tous les membres actifs.
+app.post('/api/rules/:id/share', requireAuth, isAdmin, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const rule = await get('SELECT * FROM rules WHERE id = ?', [id]);
+  if (!rule) return res.status(404).json({ error: 'Règle introuvable.' });
+
+  let targets;
+  const ids = Array.isArray(req.body.user_ids) ? req.body.user_ids.map(Number).filter(Boolean) : null;
+  if (ids && ids.length) {
+    targets = await all(
+      `SELECT id, name FROM users WHERE status = 'active' AND id IN (${ids.map(() => '?').join(',')})`,
+      ids
+    );
+  } else {
+    targets = await all("SELECT id, name FROM users WHERE status = 'active'");
+  }
+
+  const title = `📜 Règle : ${rule.title}`;
+  const body = `${rule.text}\n\n(Date de la règle : ${rule.rule_date})`;
+  for (const t of targets) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)', [t.id, title, body, 'rule']);
+  }
+  res.json({ ok: true, shared: targets.length });
+}));
+
+// ---------------------------------------------------------------------------
 // Export Excel / CSV du bilan
 // ---------------------------------------------------------------------------
 app.get('/api/export/bilan', requireAuth, ah(async (req, res) => {
