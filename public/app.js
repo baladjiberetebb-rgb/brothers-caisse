@@ -1047,23 +1047,45 @@ async function renderRules() {
       </div>
       ${isAdmin ? '<button class="btn btn-primary btn-sm" id="add-rule">+ Ajouter une règle</button>' : ''}
     </div>
-    ${rules.length
-      ? `<div class="rules-grid">${rules.map(r => ruleCard(r, isAdmin)).join('')}</div>`
-      : '<div class="card"><div class="empty">Aucune règle enregistrée pour le moment.</div></div>'}
+    <div class="search-bar section-gap">
+      <input class="input" id="rule-search" type="search" placeholder="🔍 Rechercher une règle (mot-clé, date...)" autocomplete="off">
+    </div>
+    <div id="rules-container" class="section-gap"></div>
   `;
-  if (!isAdmin) return;
-  el('add-rule').addEventListener('click', () => ruleModal(null));
-  el('view').querySelectorAll('[data-edit-rule]').forEach(b => b.addEventListener('click', () => {
-    ruleModal(rules.find(r => r.id === Number(b.dataset.editRule)));
-  }));
-  el('view').querySelectorAll('[data-del-rule]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Supprimer définitivement cette règle ?')) return;
-    try { await api('/rules/' + b.dataset.delRule, { method: 'DELETE' }); flash('Règle supprimée.'); render(); }
-    catch (e) { flash(e.message, 'err'); }
-  }));
-  el('view').querySelectorAll('[data-share-rule]').forEach(b => b.addEventListener('click', () => {
-    shareRuleModal(rules.find(r => r.id === Number(b.dataset.shareRule)));
-  }));
+
+  const container = el('rules-container');
+
+  function bindRuleActions(list) {
+    if (!isAdmin) return;
+    container.querySelectorAll('[data-edit-rule]').forEach(b => b.addEventListener('click', () => {
+      ruleModal(list.find(r => r.id === Number(b.dataset.editRule)));
+    }));
+    container.querySelectorAll('[data-del-rule]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Supprimer définitivement cette règle ?')) return;
+      try { await api('/rules/' + b.dataset.delRule, { method: 'DELETE' }); flash('Règle supprimée.'); render(); }
+      catch (e) { flash(e.message, 'err'); }
+    }));
+    container.querySelectorAll('[data-share-rule]').forEach(b => b.addEventListener('click', () => {
+      shareRuleModal(list.find(r => r.id === Number(b.dataset.shareRule)));
+    }));
+  }
+
+  function renderRuleList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = q
+      ? rules.filter(r => (r.title || '').toLowerCase().includes(q)
+        || (r.text || '').toLowerCase().includes(q)
+        || (r.rule_date || '').includes(q))
+      : rules;
+    container.innerHTML = filtered.length
+      ? `<div class="rules-grid">${filtered.map(r => ruleCard(r, isAdmin)).join('')}</div>`
+      : `<div class="card"><div class="empty">${q ? `Aucune règle ne correspond à « ${escapeHtml(query)} ».` : 'Aucune règle enregistrée pour le moment.'}</div></div>`;
+    bindRuleActions(filtered);
+  }
+
+  renderRuleList('');
+  el('rule-search').addEventListener('input', () => renderRuleList(el('rule-search').value));
+  if (isAdmin) el('add-rule').addEventListener('click', () => ruleModal(null));
 }
 
 function ruleCard(r, isAdmin) {

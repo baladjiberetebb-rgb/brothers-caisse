@@ -405,6 +405,8 @@ tr.trait-black > td:first-child { padding-left: 14px; }
 /* ===================== RÈGLES & ACCORDS ===================== */
 .rules-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 @media (max-width: 760px) { .rules-grid { grid-template-columns: 1fr; } }
+.search-bar { max-width: 480px; }
+.search-bar .input { width: 100%; padding-left: 12px; }
 .rule-card { display: flex; flex-direction: column; gap: 12px; }
 .rule-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rule-title { font-size: 16px; font-weight: 700; color: var(--slate-800); letter-spacing: -.2px; }
