@@ -486,6 +486,12 @@ app.post('/api/rules', requireAuth, isAdmin, ah(async (req, res) => {
     'INSERT INTO rules (title, text, rule_date, created_by) VALUES (?, ?, ?, ?)',
     [title, text, rule_date, req.user.id]
   );
+  // Notifier les autres administrateurs
+  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
+  for (const a of admins) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
+      [a.id, '📜 Nouvelle règle ajoutée', `${req.user.name} a ajouté la règle « ${title} » (du ${rule_date}).`, 'rule']);
+  }
   res.status(201).json(await get(
     `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
     [info.lastInsertRowid]
@@ -506,6 +512,12 @@ app.patch('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
     "UPDATE rules SET title = ?, text = ?, rule_date = ?, updated_at = datetime('now') WHERE id = ?",
     [title, text, rule_date, id]
   );
+  // Notifier les autres administrateurs
+  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
+  for (const a of admins) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
+      [a.id, '📜 Règle modifiée', `${req.user.name} a modifié la règle « ${title} » (du ${rule_date}).`, 'rule']);
+  }
   res.json(await get(
     `SELECT r.*, u.name AS author_name FROM rules r LEFT JOIN users u ON u.id = r.created_by WHERE r.id = ?`,
     [id]
@@ -514,9 +526,15 @@ app.patch('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
 
 app.delete('/api/rules/:id', requireAuth, isAdmin, ah(async (req, res) => {
   const id = Number(req.params.id);
-  const rule = await get('SELECT id FROM rules WHERE id = ?', [id]);
+  const rule = await get('SELECT id, title, rule_date FROM rules WHERE id = ?', [id]);
   if (!rule) return res.status(404).json({ error: 'Règle introuvable.' });
   await run('DELETE FROM rules WHERE id = ?', [id]);
+  // Notifier les autres administrateurs
+  const admins = await all("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND id != ?", [req.user.id]);
+  for (const a of admins) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)',
+      [a.id, '📜 Règle supprimée', `${req.user.name} a supprimé la règle « ${rule.title} » (du ${rule.rule_date}).`, 'rule']);
+  }
   res.json({ ok: true });
 }));
 
