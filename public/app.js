@@ -661,7 +661,7 @@ async function renderBilan() {
         <button class="btn btn-ghost btn-sm" id="print-bilan">🖨️ Imprimer</button>
       </div>`)}
     <div class="card section-gap">
-      <h2 style="font-size:18px;color:var(--emerald-800)">Bilan de ${monthLabel(state.month)}</h2>
+      <h2 style="font-size:18px;color:var(--primary-800)">Bilan de ${monthLabel(state.month)}</h2>
       <div class="muted">Généré le ${new Date().toLocaleDateString('fr-FR')}</div>
 
       <div class="grid grid-3 section-gap">
@@ -677,7 +677,7 @@ async function renderBilan() {
         </div>
         <div>
           <div class="stat-label">Solde de clôture</div>
-          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:${rep.closingBalance >= 0 ? 'var(--emerald-700)' : 'var(--red-600)'}">${fmt(rep.closingBalance)}</div>
+          <div class="mono" style="font-size:18px;font-weight:700;margin-top:4px;color:${rep.closingBalance >= 0 ? 'var(--primary-700)' : 'var(--red-600)'}">${fmt(rep.closingBalance)}</div>
         </div>
       </div>
     </div>
