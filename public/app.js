@@ -29,6 +29,15 @@ function monthLabel(m) {
 const ROLE_LABEL = { admin: 'Administrateur', comptable: 'Comptable', membre: 'Membre' };
 const OP_ICON = { visite: '🚗', mariage: '💍', bapteme: '🍼', deces: '🕯️', hospitalisation: '🏥', depense: '🧾', autre: '📌' };
 
+// Classe du trait de couleur selon la situation de cotisation du membre :
+// vert = à jour · orange = en avance · rouge = 1 à 3 mois de retard · noir = plus de 3 mois
+function cotiTrait(m) {
+  if (!m) return '';
+  if (m.isLate) return m.lateMonths > 3 ? 'trait-black' : 'trait-red';
+  if (m.isAdvance) return 'trait-orange';
+  return 'trait-green';
+}
+
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -762,7 +771,7 @@ async function renderStatus() {
       ${late.length ? `
       <div class="table-wrap"><table>
         <thead><tr><th>Membre</th><th>Téléphone</th><th>Mois manquants</th><th class="right">Montant dû</th></tr></thead>
-        <tbody>${late.map(m => `<tr>
+        <tbody>${late.map(m => `<tr class="${m.lateMonths > 3 ? 'trait-black' : 'trait-red'}">
           <td>${escapeHtml(m.name)}</td>
           <td class="muted">${m.phone}</td>
           <td><div class="chips">${m.missingMonths.map(x => `<span class="chip">${monthLabel(x)}</span>`).join('')}</div></td>
@@ -776,7 +785,7 @@ async function renderStatus() {
       ${advance.length ? `
       <div class="table-wrap"><table>
         <thead><tr><th>Membre</th><th>Téléphone</th><th>Mois payés d'avance</th></tr></thead>
-        <tbody>${advance.map(m => `<tr>
+        <tbody>${advance.map(m => `<tr class="trait-orange">
           <td>${escapeHtml(m.name)}</td>
           <td class="muted">${m.phone}</td>
           <td><div class="chips">${m.advanceMonths.map(x => `<span class="chip blue">${monthLabel(x)}</span>`).join('')}</div></td>
@@ -788,7 +797,7 @@ async function renderStatus() {
       <div class="card-title">📋 Récapitulatif complet</div>
       <div class="table-wrap"><table>
         <thead><tr><th>Membre</th><th class="right">Mois dus</th><th class="right">Payés</th><th class="right">En retard</th><th class="right">En avance</th><th class="right">Total versé</th><th>Statut</th></tr></thead>
-        <tbody>${rep.members.map(m => `<tr>
+        <tbody>${rep.members.map(m => `<tr class="${cotiTrait(m)}">
           <td>${escapeHtml(m.name)}</td>
           <td class="right mono">${m.dueMonths}</td>
           <td class="right mono">${m.paidPhases}</td>
@@ -811,6 +820,12 @@ async function renderStatus() {
 async function renderMembers() {
   const members = await api('/members');
   const isAdmin = state.user.role === 'admin';
+  // Situation de cotisation de chaque membre (pour le trait de couleur)
+  const statusMap = {};
+  try {
+    const st = await api('/report/status?month=' + state.month);
+    st.members.forEach(m => { statusMap[m.id] = m; });
+  } catch { /* statut indisponible */ }
   el('view').innerHTML = `
     <div class="page-head">
       <div>
@@ -822,7 +837,7 @@ async function renderMembers() {
     <div class="card">
       <div class="table-wrap"><table>
         <thead><tr><th>Nom</th><th>Téléphone</th><th>Rôle</th><th>Depuis</th><th>Mot de passe</th><th>Statut</th>${isAdmin ? '<th></th>' : ''}</tr></thead>
-        <tbody>${members.map(m => `<tr>
+        <tbody>${members.map(m => `<tr class="${cotiTrait(statusMap[m.id])}">
           <td><strong>${escapeHtml(m.name)}</strong></td>
           <td class="mono">${m.phone}</td>
           <td><span class="badge ${m.role === 'admin' ? 'badge-gold' : m.role === 'comptable' ? 'badge-advance' : 'badge-gray'}">${ROLE_LABEL[m.role]}</span></td>

@@ -26,6 +26,10 @@
   --red-600: #dc2626;
   --blue-50: #eff6ff;
   --blue-600: #2563eb;
+  --green-500: #22c55e;
+  --green-600: #16a34a;
+  --orange-500: #f97316;
+  --orange-600: #ea580c;
   --radius: 14px;
   --radius-sm: 10px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .08);
@@ -274,6 +278,18 @@ tbody tr:last-child td { border-bottom: none; }
 .badge-advance { background: var(--blue-50); color: var(--blue-600); }
 .badge-gold { background: var(--gold-100); color: var(--gold-600); }
 .badge-gray { background: var(--slate-100); color: var(--slate-600); }
+
+/* -------- Trait de statut de cotisation (sur les membres) --------
+   vert = à jour · orange = en avance · rouge = 1 à 3 mois de retard
+   noir = plus de 3 mois de retard */
+tr.trait-green > td:first-child  { border-left: 4px solid var(--green-500); }
+tr.trait-orange > td:first-child { border-left: 4px solid var(--orange-500); }
+tr.trait-red > td:first-child    { border-left: 4px solid var(--red-500); }
+tr.trait-black > td:first-child  { border-left: 4px solid #18181b; }
+tr.trait-green > td:first-child,
+tr.trait-orange > td:first-child,
+tr.trait-red > td:first-child,
+tr.trait-black > td:first-child { padding-left: 14px; }
 
 .empty { text-align: center; padding: 40px 20px; color: var(--slate-400); font-size: 14px; }
 
