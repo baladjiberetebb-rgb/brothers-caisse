@@ -569,7 +569,7 @@ app.get('/api/export/bilan', requireAuth, ah(async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="bilan-${month}.csv"`);
     res.send('\uFEFF' + csv);
   } else {
-    let html = `<html><head><meta charset="UTF-8"><style>body{font-family:sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 10px}th{background:#065f46;color:#fff}.tot{font-weight:bold;background:#ecfdf5}h2{color:#065f46}</style></head><body>`;
+    let html = `<html><head><meta charset="UTF-8"><style>body{font-family:sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 10px}th{background:#18181b;color:#fff}.tot{font-weight:bold;background:#fef3c7}h2{color:#18181b}</style></head><body>`;
     html += `<h2>Caisse ${escapeHtml(groupName)} — Bilan de ${escapeHtml(month)}</h2>`;
     html += `<p>Généré le ${today}</p>`;
     html += `<h3>Entrées (cotisations)</h3><table><tr><th>Membre</th><th>Date</th><th style="text-align:right">Montant</th></tr>`;
