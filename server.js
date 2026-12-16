@@ -683,6 +683,74 @@ app.get('/api/export/bilan', requireAuth, ah(async (req, res) => {
   }
 }));
 
+// Export Excel / CSV du bilan des visites mensuelles
+// ---------------------------------------------------------------------------
+app.get('/api/export/visites', requireAuth, isFinance, ah(async (req, res) => {
+  const month = req.query.month ? String(req.query.month) : null;
+  const format = String(req.query.format || 'xls');
+  const groupName = (await getSettings()).group_name;
+  const today = new Date().toLocaleDateString('fr-FR');
+
+  let visites;
+  if (month) {
+    visites = await all('SELECT * FROM visites WHERE month = ? ORDER BY visit_date DESC, id DESC', [month]);
+  } else {
+    visites = await all('SELECT * FROM visites ORDER BY month DESC, visit_date DESC, id DESC');
+  }
+
+  // Récupérer les contributions pour chaque visite
+  const data = [];
+  let grandTotal = 0;
+  for (const v of visites) {
+    const contribs = await all(
+      `SELECT vc.*, u.name AS member_name FROM visite_contribs vc
+       LEFT JOIN users u ON u.id = vc.user_id WHERE vc.visite_id = ? ORDER BY u.name`,
+      [v.id]
+    );
+    const total = contribs.reduce((s, c) => s + Number(c.amount), 0);
+    grandTotal += total;
+    data.push({ ...v, contribs, total });
+  }
+
+  const title = month ? `Visites de ${month}` : 'Toutes les visites';
+
+  if (format === 'csv') {
+    let csv = `Caisse ${groupName};${title}\nGenere le;${today}\n\n`;
+    for (const v of data) {
+      csv += `Visite;${v.visited_name};Date;${v.visit_date};Mois;${v.month}\n`;
+      csv += `Membre;Montant\n`;
+      v.contribs.forEach(c => { csv += `"${c.member_name}";${c.amount}\n`; });
+      csv += `Total visite;${v.total}\n\n`;
+    }
+    csv += `TOTAL GENERAL;${grandTotal}\n`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="visites${month ? '-' + month : ''}.csv"`);
+    res.send('\uFEFF' + csv);
+  } else {
+    let html = `<html><head><meta charset="UTF-8"><style>body{font-family:sans-serif}table{border-collapse:collapse;width:100%;margin-bottom:20px}th,td{border:1px solid #999;padding:6px 10px}th{background:#18181b;color:#fff}.tot{font-weight:bold;background:#fef3c7}h2{color:#18181b}h3{color:#18181b;margin-top:16px}</style></head><body>`;
+    html += `<h2>Caisse ${escapeHtml(groupName)} — ${escapeHtml(title)}</h2>`;
+    html += `<p>Généré le ${today}</p>`;
+    for (const v of data) {
+      html += `<h3>🚗 ${escapeHtml(v.visited_name)} — ${v.visit_date} (${v.month})</h3>`;
+      html += `<table><tr><th>Membre</th><th style="text-align:right">Montant</th></tr>`;
+      if (v.contribs.length) {
+        v.contribs.forEach(c => {
+          html += `<tr><td>${escapeHtml(c.member_name)}</td><td style="text-align:right">${Number(c.amount).toLocaleString('fr-FR')}</td></tr>`;
+        });
+        html += `<tr class="tot"><td>Total</td><td style="text-align:right">${v.total.toLocaleString('fr-FR')}</td></tr>`;
+      } else {
+        html += `<tr><td colspan="2">Aucune cotisation</td></tr>`;
+      }
+      html += `</table>`;
+    }
+    html += `<h3>Total général : ${grandTotal.toLocaleString('fr-FR')}</h3>`;
+    html += `</body></html>`;
+    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="visites${month ? '-' + month : ''}.xls"`);
+    res.send(html);
+  }
+}));
+
 // ---------------------------------------------------------------------------
 // Middleware d'erreur (routes async)
 // ---------------------------------------------------------------------------

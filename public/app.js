@@ -1049,6 +1049,10 @@ async function renderVisites() {
       </div>
       ${canManage ? '<button class="btn btn-primary btn-sm" id="add-visite">+ Nouvelle visite</button>' : ''}
     </div>
+    ${canManage ? `<div class="export-bar section-gap">
+      <button class="btn btn-ghost btn-sm" id="visite-export-xls">📥 Export Excel</button>
+      <button class="btn btn-ghost btn-sm" id="visite-export-csv">📥 Export CSV</button>
+    </div>` : ''}
     <div class="search-bar section-gap">
       <input class="input" id="visite-search" type="search" placeholder="🔍 Rechercher (mois, date, nom visité...)" autocomplete="off">
     </div>
@@ -1127,7 +1131,15 @@ async function renderVisites() {
 
   renderList('');
   el('visite-search').addEventListener('input', () => renderList(el('visite-search').value));
-  if (canManage) el('add-visite').addEventListener('click', () => visiteModal(members));
+  if (canManage) {
+    el('add-visite').addEventListener('click', () => visiteModal(members));
+    el('visite-export-xls').addEventListener('click', () => {
+      window.location.href = '/api/export/visites?format=xls&month=' + encodeURIComponent(state.month);
+    });
+    el('visite-export-csv').addEventListener('click', () => {
+      window.location.href = '/api/export/visites?format=csv&month=' + encodeURIComponent(state.month);
+    });
+  }
 }
 
 function visiteModal(members) {
