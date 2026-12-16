@@ -274,14 +274,13 @@ function tabsFor(role) {
   const finance = [
     { id: 'dashboard', label: 'Tableau de bord' },
     { id: 'cotisations', label: 'Cotisations' },
-    { id: 'visites', label: 'Visite mensuelle' },
     { id: 'operations', label: 'Soutiens & dépenses' },
     { id: 'bilan', label: 'Bilan mensuel' },
     { id: 'status', label: 'Retards / Avances' },
     { id: 'rules', label: 'Règles & accords' }
   ];
-  if (role === 'admin') finance.push({ id: 'members', label: 'Membres' }, { id: 'settings', label: 'Paramètres' });
-  if (role === 'comptable') finance.push({ id: 'members', label: 'Membres' });
+  if (role === 'admin') finance.push({ id: 'members', label: 'Membres' }, { id: 'visites', label: 'Visite mensuelle' }, { id: 'settings', label: 'Paramètres' });
+  if (role === 'comptable') finance.push({ id: 'members', label: 'Membres' }, { id: 'visites', label: 'Visite mensuelle' });
   return finance;
 }
 
