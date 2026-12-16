@@ -270,10 +270,11 @@ async function openNotifications() {
 
 function tabsFor(role) {
   const common = [{ id: 'me', label: 'Mon espace' }, { id: 'bilan', label: 'Bilan mensuel' }];
-  if (role === 'membre') return [{ id: 'me', label: 'Mon espace' }, { id: 'rules', label: 'Règles & accords' }, { id: 'bilan', label: 'Caisse' }];
+  if (role === 'membre') return [{ id: 'me', label: 'Mon espace' }, { id: 'visites', label: 'Visite mensuelle' }, { id: 'rules', label: 'Règles & accords' }, { id: 'bilan', label: 'Caisse' }];
   const finance = [
     { id: 'dashboard', label: 'Tableau de bord' },
     { id: 'cotisations', label: 'Cotisations' },
+    { id: 'visites', label: 'Visite mensuelle' },
     { id: 'operations', label: 'Soutiens & dépenses' },
     { id: 'bilan', label: 'Bilan mensuel' },
     { id: 'status', label: 'Retards / Avances' },
@@ -302,6 +303,7 @@ async function render() {
     const renderers = {
       dashboard: renderDashboard,
       cotisations: renderCotisations,
+      visites: renderVisites,
       operations: renderOperations,
       bilan: renderBilan,
       status: renderStatus,
@@ -1030,6 +1032,164 @@ async function renderMySpace() {
       </table></div>` : '<div class="empty">Aucune cotisation enregistrée.</div>'}
     </div>
   `;
+}
+
+/* =========================================================================
+   VISITES MENSUELLES
+   - Admins/comptables : voient tout (cotisateurs, montants, total) + CRUD
+   - Membres simples : ne voient que la date et le nom de la personne visitée
+   ========================================================================= */
+async function renderVisites() {
+  const visites = await api('/visites');
+  const canManage = ['admin', 'comptable'].includes(state.user.role);
+  el('view').innerHTML = `
+    <div class="page-head">
+      <div>
+        <div class="page-title">🚗 Visite mensuelle</div>
+        <div class="page-desc">${visites.length} visite(s)${canManage ? ' · gestion complète (cotisateurs, montants)' : ' · date et nom de la personne visitée'}</div>
+      </div>
+      ${canManage ? '<button class="btn btn-primary btn-sm" id="add-visite">+ Nouvelle visite</button>' : ''}
+    </div>
+    <div class="search-bar section-gap">
+      <input class="input" id="visite-search" type="search" placeholder="🔍 Rechercher (mois, date, nom visité...)" autocomplete="off">
+    </div>
+    <div id="visites-container" class="section-gap"></div>
+  `;
+
+  const container = el('visites-container');
+  const members = canManage ? await api('/members') : [];
+
+  function renderList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = q
+      ? visites.filter(v => (v.visited_name || '').toLowerCase().includes(q)
+        || (v.visit_date || '').includes(q)
+        || (v.month || '').includes(q))
+      : visites;
+    container.innerHTML = filtered.length
+      ? filtered.map(v => visiteCard(v, canManage)).join('')
+      : `<div class="card"><div class="empty">${q ? `Aucune visite ne correspond à « ${escapeHtml(query)} ».` : 'Aucune visite enregistrée.'}</div></div>`;
+    bindVisiteActions();
+  }
+
+  function visiteCard(v, canManage) {
+    if (!canManage) {
+      return `<div class="card visite-card">
+        <div class="visite-head">
+          <div><span class="visite-date">📅 ${escapeHtml(v.visit_date)}</span></div>
+          <div class="visite-visited">👤 ${escapeHtml(v.visited_name)}</div>
+        </div>
+      </div>`;
+    }
+    const contribs = v.contribs || [];
+    const total = v.total || 0;
+    return `<div class="card visite-card" id="visite-${v.id}">
+      <div class="visite-head">
+        <div>
+          <span class="visite-date">📅 ${escapeHtml(v.visit_date)}</span>
+          <span class="muted" style="margin-left:8px">${monthLabel(v.month)}</span>
+        </div>
+        <div class="visite-visited">👤 <strong>${escapeHtml(v.visited_name)}</strong></div>
+      </div>
+      ${v.note ? `<div class="visite-note">${escapeHtml(v.note)}</div>` : ''}
+      <table class="table table-sm">
+        <thead><tr><th>Membre</th><th class="right">Montant</th><th></th></tr></thead>
+        <tbody>
+          ${contribs.length ? contribs.map(c => `<tr>
+            <td>${escapeHtml(c.member_name)}</td>
+            <td class="right mono">${fmt(c.amount)}</td>
+            <td class="right"><button class="btn btn-ghost btn-xs" data-del-contrib="${c.id}" data-visite="${v.id}">✕</button></td>
+          </tr>`).join('') : '<tr><td colspan="3" class="muted">Aucune cotisation enregistrée.</td></tr>'}
+        </tbody>
+        ${contribs.length ? `<tfoot><tr><td class="right"><strong>Total</strong></td><td class="right mono"><strong>${fmt(total)}</strong></td><td></td></tr></tfoot>` : ''}
+      </table>
+      <div class="visite-actions">
+        <button class="btn btn-ghost btn-xs" id="add-contrib-${v.id}">+ Ajouter cotisation</button>
+        <button class="btn btn-ghost btn-xs" data-del-visite="${v.id}">Supprimer la visite</button>
+      </div>
+    </div>`;
+  }
+
+  function bindVisiteActions() {
+    container.querySelectorAll('[data-del-visite]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Supprimer cette visite et toutes ses cotisations ?')) return;
+      try { await api('/visites/' + b.dataset.delVisite, { method: 'DELETE' }); flash('Visite supprimée.'); render(); }
+      catch (e) { flash(e.message, 'err'); }
+    }));
+    container.querySelectorAll('[data-del-contrib]').forEach(b => b.addEventListener('click', async () => {
+      try { await api(`/visites/${b.dataset.visite}/contribs/${b.dataset.delContrib}`, { method: 'DELETE' }); flash('Cotisation supprimée.'); render(); }
+      catch (e) { flash(e.message, 'err'); }
+    }));
+    container.querySelectorAll('[id^="add-contrib-"]').forEach(b => b.addEventListener('click', () => {
+      const vid = Number(b.id.replace('add-contrib-', ''));
+      contribModal(vid, members);
+    }));
+  }
+
+  renderList('');
+  el('visite-search').addEventListener('input', () => renderList(el('visite-search').value));
+  if (canManage) el('add-visite').addEventListener('click', () => visiteModal(members));
+}
+
+function visiteModal(members) {
+  const today = new Date().toISOString().slice(0, 10);
+  openModal(`
+    <h3>🚗 Nouvelle visite</h3>
+    <div class="form-grid">
+      <label class="form-label">Personne visitée *<input class="input" id="vm-name" placeholder="Nom de la personne visitée"></label>
+      <label class="form-label">Date de la visite *<input class="input" id="vm-date" type="date" value="${today}"></label>
+      <label class="form-label">Mois<input class="input" id="vm-month" type="month" value="${state.month}"></label>
+      <label class="form-label">Note (optionnel)<input class="input" id="vm-note" placeholder="Note..."></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-sm" id="vm-save">Créer</button>
+      <button class="btn btn-ghost" id="vm-cancel">Annuler</button>
+    </div>
+  `);
+  el('vm-cancel').addEventListener('click', closeModal);
+  el('vm-save').addEventListener('click', async () => {
+    try {
+      await api('/visites', { method: 'POST', body: {
+        visited_name: el('vm-name').value.trim(),
+        visit_date: el('vm-date').value,
+        month: el('vm-month').value,
+        note: el('vm-note').value.trim() || null
+      }});
+      flash('Visite créée.');
+      closeModal();
+      render();
+    } catch (e) { flash(e.message, 'err'); }
+  });
+}
+
+function contribModal(visiteId, members) {
+  openModal(`
+    <h3>💰 Ajouter une cotisation</h3>
+    <div class="form-grid">
+      <label class="form-label">Membre *
+        <select class="input" id="cm-member">
+          ${members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}
+        </select>
+      </label>
+      <label class="form-label">Montant *<input class="input" id="cm-amount" type="number" min="1" placeholder="Montant"></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-sm" id="cm-save">Ajouter</button>
+      <button class="btn btn-ghost" id="cm-cancel">Annuler</button>
+    </div>
+  `);
+  el('cm-cancel').addEventListener('click', closeModal);
+  el('cm-save').addEventListener('click', async () => {
+    try {
+      await api(`/visites/${visiteId}/contribs`, { method: 'POST', body: {
+        user_id: Number(el('cm-member').value),
+        amount: Number(el('cm-amount').value)
+      }});
+      flash('Cotisation ajoutée.');
+      closeModal();
+      render();
+    } catch (e) { flash(e.message, 'err'); }
+  });
 }
 
 /* =========================================================================

@@ -402,6 +402,14 @@ tr.trait-black > td:first-child { padding-left: 14px; }
 }
 .queue-item.current .pos-num { background: var(--gold-400); color: #fff; }
 
+/* ===================== VISITES MENSUELLES ===================== */
+.visite-card { margin-bottom: 12px; }
+.visite-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.visite-date { font-size: 15px; font-weight: 600; color: var(--slate-700); }
+.visite-visited { font-size: 15px; color: var(--slate-800); }
+.visite-note { font-size: 13px; color: var(--slate-500); margin-bottom: 10px; padding: 8px 12px; background: var(--slate-50); border-radius: var(--radius-sm); }
+.visite-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
 /* ===================== RÈGLES & ACCORDS ===================== */
 .rules-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 @media (max-width: 760px) { .rules-grid { grid-template-columns: 1fr; } }

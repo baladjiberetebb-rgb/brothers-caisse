@@ -111,11 +111,31 @@ CREATE TABLE IF NOT EXISTS rules (
   updated_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS visites (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  month        TEXT    NOT NULL,
+  visit_date   TEXT    NOT NULL,
+  visited_name TEXT    NOT NULL,
+  note         TEXT,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS visite_contribs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  visite_id  INTEGER NOT NULL REFERENCES visites(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount     REAL    NOT NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_cotis_user  ON cotisations(user_id);
 CREATE INDEX IF NOT EXISTS idx_cotis_month ON cotisations(month);
 CREATE INDEX IF NOT EXISTS idx_ops_date    ON operations(date);
 CREATE INDEX IF NOT EXISTS idx_notif_user  ON notifications(user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_rules_date  ON rules(rule_date);
+CREATE INDEX IF NOT EXISTS idx_visites_month ON visites(month);
+CREATE INDEX IF NOT EXISTS idx_vcontribs_visite ON visite_contribs(visite_id);
 `;
 
 // ---------------------------------------------------------------------------

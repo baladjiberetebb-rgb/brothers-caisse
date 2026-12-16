@@ -319,6 +319,84 @@ app.delete('/api/operations/:id', requireAuth, isFinance, ah(async (req, res) =>
 }));
 
 // ---------------------------------------------------------------------------
+// Visites mensuelles
+// Chaque mois : une visite avec cotisations des membres.
+// Les admins/comptables voient tout ; les membres simples ne voient que
+// la date et le nom de la personne visitée.
+// ---------------------------------------------------------------------------
+app.get('/api/visites', requireAuth, ah(async (req, res) => {
+  const visites = await all('SELECT * FROM visites ORDER BY visit_date DESC, id DESC');
+  const isFinanceRole = ['admin', 'comptable'].includes(req.user.role);
+  if (!isFinanceRole) {
+    // Membres simples : date + nom visité uniquement
+    return res.json(visites.map(v => ({ id: v.id, visit_date: v.visit_date, visited_name: v.visited_name })));
+  }
+  // Admins/comptables : détails complets avec contributions
+  const result = [];
+  for (const v of visites) {
+    const contribs = await all(
+      `SELECT vc.*, u.name AS member_name FROM visite_contribs vc
+       LEFT JOIN users u ON u.id = vc.user_id WHERE vc.visite_id = ? ORDER BY u.name`,
+      [v.id]
+    );
+    const total = contribs.reduce((s, c) => s + Number(c.amount), 0);
+    result.push({ ...v, contribs, total });
+  }
+  res.json(result);
+}));
+
+app.post('/api/visites', requireAuth, isFinance, ah(async (req, res) => {
+  const month = String(req.body.month || currentMonth()).trim();
+  const visit_date = String(req.body.visit_date || new Date().toISOString().slice(0, 10)).trim();
+  const visited_name = String(req.body.visited_name || '').trim();
+  const note = req.body.note ? String(req.body.note) : null;
+  if (!visited_name) return res.status(400).json({ error: 'Le nom de la personne visitée est obligatoire.' });
+  if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'Mois invalide (format AAAA-MM).' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(visit_date)) return res.status(400).json({ error: 'Date invalide.' });
+  const info = await run(
+    'INSERT INTO visites (month, visit_date, visited_name, note, created_by) VALUES (?, ?, ?, ?, ?)',
+    [month, visit_date, visited_name, note, req.user.id]
+  );
+  await notifyAdmins(req.user.id, '🚗 Visite mensuelle créée', `${req.user.name} a créé la visite « ${visited_name} » du ${visit_date} (${month}).`);
+  res.status(201).json(await get('SELECT * FROM visites WHERE id = ?', [info.lastInsertRowid]));
+}));
+
+app.delete('/api/visites/:id', requireAuth, isFinance, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const v = await get('SELECT id, visited_name, visit_date, month FROM visites WHERE id = ?', [id]);
+  if (!v) return res.status(404).json({ error: 'Visite introuvable.' });
+  await run('DELETE FROM visite_contribs WHERE visite_id = ?', [id]);
+  await run('DELETE FROM visites WHERE id = ?', [id]);
+  await notifyAdmins(req.user.id, '🚗 Visite supprimée', `${req.user.name} a supprimé la visite « ${v.visited_name} » du ${v.visit_date} (${v.month}).`);
+  res.json({ ok: true });
+}));
+
+// Ajouter une contribution à une visite
+app.post('/api/visites/:id/contribs', requireAuth, isFinance, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  const v = await get('SELECT * FROM visites WHERE id = ?', [id]);
+  if (!v) return res.status(404).json({ error: 'Visite introuvable.' });
+  const user_id = Number(req.body.user_id);
+  const amount = Number(req.body.amount);
+  if (!user_id || !(await get('SELECT 1 AS x FROM users WHERE id = ?', [user_id]))) {
+    return res.status(400).json({ error: 'Membre invalide.' });
+  }
+  if (!(amount > 0)) return res.status(400).json({ error: 'Montant invalide.' });
+  const info = await run(
+    'INSERT INTO visite_contribs (visite_id, user_id, amount) VALUES (?, ?, ?)',
+    [id, user_id, amount]
+  );
+  res.status(201).json(await get('SELECT * FROM visite_contribs WHERE id = ?', [info.lastInsertRowid]));
+}));
+
+// Supprimer une contribution
+app.delete('/api/visites/:id/contribs/:cid', requireAuth, isFinance, ah(async (req, res) => {
+  const cid = Number(req.params.cid);
+  await run('DELETE FROM visite_contribs WHERE id = ?', [cid]);
+  res.json({ ok: true });
+}));
+
+// ---------------------------------------------------------------------------
 // Fonctions de rapport réutilisables
 // ---------------------------------------------------------------------------
 async function buildMonthlyReport(month) {
