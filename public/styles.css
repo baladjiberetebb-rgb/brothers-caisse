@@ -439,9 +439,114 @@ tr.trait-black > td:first-child { padding-left: 14px; }
 /* ===================== IMPRESSION ===================== */
 @media print {
   .topbar, .tabs, .month-nav, #flash, #modal-backdrop, #notif-bell,
-  .btn, .page-head button { display: none !important; }
+  .btn, .page-head button, .bottom-nav { display: none !important; }
   .content { max-width: 100% !important; padding: 0 !important; }
   body { background: #fff !important; }
   .card, .stat { box-shadow: none !important; border: 1px solid #ddd !important; }
   .stat-value { color: #000 !important; }
 }
+
+/* ===================== BOTTOM NAV (MOBILE) ===================== */
+.bottom-nav {
+  display: none;
+}
+
+/* ===================== MOBILE / PWA ===================== */
+@media (max-width: 768px) {
+  /* Cacher les tabs du haut sur mobile */
+  .tabs { display: none !important; }
+
+  /* Topbar compacte */
+  .topbar {
+    padding: 10px 14px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-right .user-meta { display: none; }
+  .topbar .btn-ghost { padding: 6px 10px; font-size: 12px; }
+  .logo-mini { width: 36px; height: 36px; font-size: 18px; }
+  .topbar-title { font-size: 15px; }
+  .topbar-sub { font-size: 11px; }
+
+  /* Contenu adapte */
+  .content {
+    padding: 14px 12px 90px;
+    max-width: 100%;
+  }
+
+  /* Bottom navigation */
+  .bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #fff;
+    border-top: 1px solid var(--slate-200);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 100;
+  }
+  .bottom-nav::-webkit-scrollbar { display: none; }
+
+  .bottom-nav-item {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 12px 10px;
+    border: none;
+    background: none;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--slate-400);
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: color .15s;
+    position: relative;
+  }
+  .bottom-nav-item .bn-icon { font-size: 20px; line-height: 1; }
+  .bottom-nav-item.active { color: var(--primary-800); }
+  .bottom-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: 24px; height: 3px;
+    background: var(--gold-500);
+    border-radius: 0 0 3px 3px;
+  }
+
+  /* Plus de hauteur pour les boutons / inputs tactiles */
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 38px; }
+  .btn-xs { min-height: 32px; }
+  .input { min-height: 48px; font-size: 16px; }
+
+  /* Cartes plus aerees */
+  .card { padding: 14px; }
+  .stat-value { font-size: 22px !important; }
+
+  /* Tableaux scrollables */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { min-width: 500px; }
+
+  /* Modal plein largeur sur mobile */
+  .modal { width: calc(100vw - 24px); max-width: 100%; margin: 12px; max-height: 85vh; overflow-y: auto; }
+
+  /* Ecran de connexion optimise */
+  .auth-card { padding: 24px 20px; }
+  .brand h1 { font-size: 24px; }
+
+  /* Month nav bar compact */
+  .month-nav { flex-wrap: wrap; gap: 8px; }
+  .month-nav .input { width: 120px; }
+}
+
+/* Mode standalone (PWA installee) */
+@media all and (display-mode: standalone) {
+  body { user-select: none; -webkit-user-select: none; }
+  .content { padding-top: max(14px, env(safe-area-inset-top)); }
+}
+

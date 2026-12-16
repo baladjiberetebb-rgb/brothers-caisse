@@ -284,13 +284,37 @@ function tabsFor(role) {
   return finance;
 }
 
+// Icones pour la bottom-nav mobile
+const TAB_ICONS = {
+  dashboard: '🏠', cotisations: '💰', operations: '💸', bilan: '📊',
+  status: '⚠️', rules: '📜', members: '👥', visites: '🚗',
+  me: '👤', settings: '⚙️'
+};
+
 function renderTabs() {
   const tabs = tabsFor(state.user.role);
+  // Tabs du haut (desktop)
   el('tabs').innerHTML = tabs.map(t =>
     `<button class="tab ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>`
   ).join('');
   el('tabs').querySelectorAll('.tab').forEach(btn => {
     btn.addEventListener('click', () => { state.tab = btn.dataset.tab; renderTabs(); render(); });
+  });
+  // Bottom-nav (mobile)
+  el('bottom-nav').innerHTML = tabs.map(t =>
+    `<button class="bottom-nav-item ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}">
+      <span class="bn-icon">${TAB_ICONS[t.id] || '📌'}</span>
+      <span>${t.label}</span>
+    </button>`
+  ).join('');
+  el('bottom-nav').querySelectorAll('.bottom-nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      renderTabs();
+      render();
+      // Faire defiler l'onglet actif dans la bottom-nav
+      btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    });
   });
 }
 
