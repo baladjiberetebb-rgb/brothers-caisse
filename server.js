@@ -84,6 +84,14 @@ async function notifyAdmins(actorId, title, body) {
   }
 }
 
+// Notifier tous les autres membres actifs d'une action.
+async function notifyAllMembers(actorId, title, body) {
+  const members = await all("SELECT id FROM users WHERE status = 'active' AND id != ?", [actorId]);
+  for (const m of members) {
+    await run('INSERT INTO notifications (user_id, title, body, type) VALUES (?, ?, ?, ?)', [m.id, title, body, 'withdrawal']);
+  }
+}
+
 function monthList(fromMonth, toMonth) {
   // Retourne la liste des mois 'YYYY-MM' de fromMonth à toMonth inclus.
   const [fy, fm] = fromMonth.split('-').map(Number);
@@ -290,7 +298,7 @@ app.get('/api/operations', requireAuth, ah(async (req, res) => {
   res.json(await all(sql, params));
 }));
 
-app.post('/api/operations', requireAuth, isFinance, ah(async (req, res) => {
+app.post('/api/operations', requireAuth, requireRole('comptable'), ah(async (req, res) => {
   const type = String(req.body.type || '').trim();
   if (!OP_LABELS[type]) return res.status(400).json({ error: 'Type d\'opération invalide.' });
   const amount = Number(req.body.amount);
@@ -306,11 +314,11 @@ app.post('/api/operations', requireAuth, isFinance, ah(async (req, res) => {
     [type, beneficiary, amount, date, label, req.user.id]
   );
   const benName = beneficiary ? (await get('SELECT name FROM users WHERE id = ?', [beneficiary])) : null;
-  await notifyAdmins(req.user.id, '🧾 Sortie de caisse enregistrée', `${req.user.name} a enregistré une sortie : ${OP_LABELS[type]} de ${amount}${benName ? ' pour ' + benName.name : ''}${label ? ' (« ' + label + ' »)' : ''} (${date}).`);
+  await notifyAllMembers(req.user.id, '🧾 Sortie de caisse enregistrée', `${req.user.name} a enregistré une sortie : ${OP_LABELS[type]} de ${amount}${benName ? ' pour ' + benName.name : ''}${label ? ' (« ' + label + ' »)' : ''} (${date}).`);
   res.status(201).json(await get('SELECT * FROM operations WHERE id = ?', [info.lastInsertRowid]));
 }));
 
-app.delete('/api/operations/:id', requireAuth, isFinance, ah(async (req, res) => {
+app.delete('/api/operations/:id', requireAuth, requireRole('comptable'), ah(async (req, res) => {
   const id = Number(req.params.id);
   const row = await get('SELECT id FROM operations WHERE id = ?', [id]);
   if (!row) return res.status(404).json({ error: 'Opération introuvable.' });

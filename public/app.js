@@ -574,15 +574,16 @@ async function renderOperations() {
     api('/operations?month=' + state.month)
   ]);
   const total = list.reduce((s, o) => s + o.amount, 0);
+  const canWithdraw = state.user.role === 'comptable';
   el('view').innerHTML = `
-    ${monthNavBar(`<button class="btn btn-gold btn-sm" id="add-op">+ Nouvelle sortie</button>`)}
+    ${monthNavBar(canWithdraw ? `<button class="btn btn-gold btn-sm" id="add-op">+ Nouvelle sortie</button>` : '')}
     <div class="card section-gap">
       <div class="card-title">💸 Sorties de caisse — ${monthLabel(state.month)}
         <span class="badge badge-gray" style="margin-left:auto">Total : ${fmt(total)}</span>
       </div>
       ${list.length ? `
       <div class="table-wrap"><table>
-        <thead><tr><th>Type</th><th>Bénéficiaire</th><th>Date</th><th>Libellé</th><th class="right">Montant</th><th></th></tr></thead>
+        <thead><tr><th>Type</th><th>Bénéficiaire</th><th>Date</th><th>Libellé</th><th class="right">Montant</th>${canWithdraw ? '<th></th>' : ''}</tr></thead>
         <tbody>
           ${list.map(o => `
             <tr>
@@ -591,14 +592,14 @@ async function renderOperations() {
               <td class="muted">${o.date}</td>
               <td class="muted">${escapeHtml(o.label || '—')}</td>
               <td class="right mono amount-out">− ${fmt(o.amount)}</td>
-              <td class="right"><button class="btn btn-danger btn-xs" data-del-op="${o.id}">Suppr.</button></td>
+              ${canWithdraw ? `<td class="right"><button class="btn btn-danger btn-xs" data-del-op="${o.id}">Suppr.</button></td>` : ''}
             </tr>`).join('')}
         </tbody>
       </table></div>` : '<div class="empty">Aucune sortie enregistrée pour ce mois.</div>'}
     </div>
   `;
   bindMonthNav();
-  el('add-op').addEventListener('click', () => opModal(members));
+  if (canWithdraw) el('add-op').addEventListener('click', () => opModal(members));
   el('view').querySelectorAll('[data-del-op]').forEach(b => {
     b.addEventListener('click', async () => {
       if (!confirm('Supprimer cette opération ?')) return;
