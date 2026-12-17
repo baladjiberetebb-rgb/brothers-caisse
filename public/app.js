@@ -190,17 +190,13 @@ async function startApp() {
   el('group-name').textContent = state.settings.group_name;
   if (state.user.role === 'membre') state.month = state.user.join_month || state.month;
 
-  const initials = state.user.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  el('user-avatar').textContent = initials;
-  el('user-name').textContent = state.user.name;
-  el('user-role').textContent = ROLE_LABEL[state.user.role];
   el('current-month-label').textContent = monthLabel(state.month);
 
   // Badge de notifications
   await fetchNotifications();
 
   renderTabs();
-  state.tab = state.user.role === 'membre' ? 'me' : 'dashboard';
+  state.tab = 'accueil';
   render();
 }
 
@@ -216,18 +212,17 @@ async function fetchNotifications() {
 }
 
 function renderNotifBadge() {
-  const existing = document.getElementById('notif-bell');
-  if (existing) existing.remove();
-  const bell = document.createElement('button');
-  bell.id = 'notif-bell';
-  bell.className = 'btn btn-ghost btn-sm notif-bell';
-  bell.innerHTML = `🔔${notifCount > 0 ? `<span class="notif-count">${notifCount}</span>` : ''}`;
-  bell.title = 'Notifications';
-  bell.addEventListener('click', openNotifications);
-  const topbarRight = document.querySelector('.topbar-right');
-  const logoutBtn = document.getElementById('btn-logout');
-  topbarRight.insertBefore(bell, logoutBtn);
+  const btn = el('btn-notif');
+  const badge = btn.querySelector('.notif-count');
+  if (notifCount > 0) {
+    badge.textContent = notifCount > 99 ? '99+' : notifCount;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
 }
+
+el('btn-notif').addEventListener('click', openNotifications);
 
 async function openNotifications() {
   const list = await api('/notifications');
@@ -268,52 +263,66 @@ async function openNotifications() {
   });
 }
 
+// Toutes les sections disponibles (pour la grille de l'accueil et tabs desktop)
+const SECTIONS = {
+  dashboard:   { id: 'dashboard',   label: 'Tableau de bord', icon: '🏠', desc: 'Vue d\'ensemble de la caisse' },
+  cotisations: { id: 'cotisations', label: 'Cotisations',     icon: '💰', desc: 'Enregistrer les cotisations mensuelles' },
+  operations:  { id: 'operations',  label: 'Soutiens & dépenses', icon: '💸', desc: 'Sorties de caisse' },
+  bilan:       { id: 'bilan',       label: 'Bilan mensuel',   icon: '📊', desc: 'Récapitulatif mensuel détaillé' },
+  status:      { id: 'status',      label: 'Retards / Avances', icon: '⚠️', desc: 'Situation des cotisations par membre' },
+  rules:       { id: 'rules',       label: 'Règles & accords', icon: '📜', desc: 'Règles du groupe' },
+  members:     { id: 'members',     label: 'Membres',         icon: '👥', desc: 'Gestion des membres' },
+  visites:     { id: 'visites',     label: 'Visite mensuelle', icon: '🚗', desc: 'Cotisations de visite' },
+  settings:    { id: 'settings',    label: 'Paramètres',      icon: '⚙️', desc: 'Configuration de l\'application' },
+  me:          { id: 'me',          label: 'Mon espace',      icon: '👤', desc: 'Vos cotisations et votre profil' }
+};
+
 function tabsFor(role) {
-  const common = [{ id: 'me', label: 'Mon espace' }, { id: 'bilan', label: 'Bilan mensuel' }];
-  if (role === 'membre') return [{ id: 'me', label: 'Mon espace' }, { id: 'visites', label: 'Visite mensuelle' }, { id: 'rules', label: 'Règles & accords' }, { id: 'bilan', label: 'Caisse' }];
-  const finance = [
-    { id: 'dashboard', label: 'Tableau de bord' },
-    { id: 'cotisations', label: 'Cotisations' },
-    { id: 'operations', label: 'Soutiens & dépenses' },
-    { id: 'bilan', label: 'Bilan mensuel' },
-    { id: 'status', label: 'Retards / Avances' },
-    { id: 'rules', label: 'Règles & accords' }
-  ];
-  if (role === 'admin') finance.push({ id: 'members', label: 'Membres' }, { id: 'visites', label: 'Visite mensuelle' }, { id: 'settings', label: 'Paramètres' });
-  if (role === 'comptable') finance.push({ id: 'members', label: 'Membres' }, { id: 'visites', label: 'Visite mensuelle' });
+  if (role === 'membre') return ['me', 'visites', 'rules', 'bilan'];
+  const finance = ['dashboard', 'cotisations', 'operations', 'bilan', 'status', 'rules'];
+  if (role === 'admin') finance.push('members', 'visites', 'settings');
+  if (role === 'comptable') finance.push('members', 'visites');
   return finance;
 }
 
-// Icones pour la bottom-nav mobile
+// Navigation du bas mobile (4 onglets fixes)
+function bottomNavFor(role) {
+  if (role === 'membre') return ['accueil', 'bilan', 'rules', 'me'];
+  return ['accueil', 'cotisations', 'rules', 'me'];
+}
+
 const TAB_ICONS = {
-  dashboard: '🏠', cotisations: '💰', operations: '💸', bilan: '📊',
+  accueil: '🏠', dashboard: '🏠', cotisations: '💰', operations: '💸', bilan: '📊',
   status: '⚠️', rules: '📜', members: '👥', visites: '🚗',
   me: '👤', settings: '⚙️'
 };
 
 function renderTabs() {
-  const tabs = tabsFor(state.user.role);
+  const role = state.user.role;
+  const tabIds = tabsFor(role);
   // Tabs du haut (desktop)
-  el('tabs').innerHTML = tabs.map(t =>
-    `<button class="tab ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>`
-  ).join('');
+  el('tabs').innerHTML = tabIds.map(id => {
+    const t = SECTIONS[id];
+    return `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${t.label}</button>`;
+  }).join('');
   el('tabs').querySelectorAll('.tab').forEach(btn => {
     btn.addEventListener('click', () => { state.tab = btn.dataset.tab; renderTabs(); render(); });
   });
-  // Bottom-nav (mobile)
-  el('bottom-nav').innerHTML = tabs.map(t =>
-    `<button class="bottom-nav-item ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}">
-      <span class="bn-icon">${TAB_ICONS[t.id] || '📌'}</span>
+  // Bottom-nav (mobile) : 4 onglets fixes
+  const bottomIds = bottomNavFor(role);
+  el('bottom-nav').innerHTML = bottomIds.map(id => {
+    const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
+    const active = state.tab === id || (id === 'accueil' && state.tab === 'accueil');
+    return `<button class="bottom-nav-item ${active ? 'active' : ''}" data-tab="${id}">
+      <span class="bn-icon">${TAB_ICONS[id] || '📌'}</span>
       <span>${t.label}</span>
-    </button>`
-  ).join('');
+    </button>`;
+  }).join('');
   el('bottom-nav').querySelectorAll('.bottom-nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
       state.tab = btn.dataset.tab;
       renderTabs();
       render();
-      // Faire defiler l'onglet actif dans la bottom-nav
-      btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
     });
   });
 }
@@ -324,6 +333,7 @@ async function render() {
   view.innerHTML = '<div class="empty">Chargement…</div>';
   try {
     const renderers = {
+      accueil: renderAccueil,
       dashboard: renderDashboard,
       cotisations: renderCotisations,
       visites: renderVisites,
@@ -370,6 +380,34 @@ function bindMonthNav() {
 /* =========================================================================
    TABLEAU DE BORD
    ========================================================================= */
+async function renderAccueil() {
+  const role = state.user.role;
+  const ids = tabsFor(role);
+  el('view').innerHTML = `
+    <div class="accueil-hero">
+      <div class="accueil-hello">Bonjour <strong>${escapeHtml(state.user.name)}</strong> 👋</div>
+      <div class="accueil-sub">Bienvenue dans votre espace <strong>Caisse Brothers</strong>.</div>
+    </div>
+    <div class="accueil-grid">
+      ${ids.map(id => {
+        const s = SECTIONS[id];
+        return `<button class="accueil-card" data-section="${id}">
+          <div class="accueil-card-icon">${s.icon}</div>
+          <div class="accueil-card-title">${s.label}</div>
+          <div class="accueil-card-desc">${s.desc}</div>
+        </button>`;
+      }).join('')}
+    </div>
+  `;
+  el('view').querySelectorAll('.accueil-card').forEach(card => {
+    card.addEventListener('click', () => {
+      state.tab = card.dataset.section;
+      renderTabs();
+      render();
+    });
+  });
+}
+
 async function renderDashboard() {
   const [rep, status, visits] = await Promise.all([
     api('/report/monthly?month=' + state.month),
