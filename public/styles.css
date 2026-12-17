@@ -618,9 +618,19 @@ tr.trait-black > td:first-child { padding-left: 14px; }
   .auth-card { padding: 24px 20px; }
   .brand h1 { font-size: 24px; }
 
-  /* Month nav bar compact */
-  .month-nav { flex-wrap: wrap; gap: 8px; }
-  .month-nav .input { width: 120px; }
+  /* Month nav bar compact - une seule ligne */
+  .month-nav {
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+  }
+  .month-nav .btn { flex: 0 0 auto; min-width: 44px; padding: 0 10px; }
+  .month-nav .input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    text-align: center;
+  }
 }
 
 /* Mode standalone (PWA installee) */
