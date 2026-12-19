@@ -298,11 +298,14 @@ function tabsFor(role) {
 }
 
 // Navigation du bas mobile (4 onglets fixes)
-function bottomNavFor(role) {
-  if (role === 'membre') return ['accueil', 'bilan', 'rules', 'me'];
-  return ['accueil', 'cotisations', 'rules', 'me'];
+function primaryTabsFor(role) {
+  if (role === 'membre') return ['dashboard', 'cotisations', 'bilan'];
+  return ['dashboard', 'members', 'cotisations', 'bilan'];
 }
 
+function bottomNavFor(role) {
+  return primaryTabsFor(role);
+}
 const TAB_ICONS = {
   accueil: '🏠', dashboard: '🏠', cotisations: '💰', operations: '💸', bilan: '📊',
   status: '⚠️', rules: '📜', members: '👥', visites: '🚗',
@@ -311,7 +314,7 @@ const TAB_ICONS = {
 
 function renderTabs() {
   const role = state.user.role;
-  const tabIds = ['accueil', ...tabsFor(role)];
+  const tabIds = [...new Set(['accueil', ...primaryTabsFor(role), ...tabsFor(role)])];
   const menuLinks = el('header-menu-links');
   menuLinks.innerHTML = tabIds.map(id => {
     const label = id === 'accueil' ? 'Accueil' : SECTIONS[id].label;
@@ -326,7 +329,7 @@ function renderTabs() {
     });
   });
   // Tabs du haut (desktop)
-  el('tabs').innerHTML = tabIds.map(id => {
+  el('tabs').innerHTML = ['accueil', ...primaryTabsFor(role)].map(id => {
     const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
     return `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${t.label}</button>`;
   }).join('');
@@ -359,7 +362,7 @@ async function render() {
   try {
     const renderers = {
       accueil: renderAccueil,
-      dashboard: renderDashboard,
+      dashboard: state.user.role === 'membre' ? renderMySpace : renderDashboard,
       cotisations: renderCotisations,
       visites: renderVisites,
       operations: renderOperations,
@@ -407,7 +410,7 @@ function bindMonthNav() {
    ========================================================================= */
 async function renderAccueil() {
   const role = state.user.role;
-  const ids = tabsFor(role);
+  const ids = primaryTabsFor(role);
   el('view').innerHTML = `
     <div class="accueil-hero">
       <div class="accueil-hello">Bonjour <strong>${escapeHtml(state.user.name)}</strong> 👋</div>
@@ -571,7 +574,7 @@ async function renderCotisations() {
     api('/cotisations?month=' + state.month)
   ]);
   el('view').innerHTML = `
-    ${monthNavBar(`<button class="btn btn-primary btn-sm" id="add-coti">+ Enregistrer une cotisation</button>`)}
+    ${monthNavBar(state.user.role === 'membre' ? '' : `<button class="btn btn-primary btn-sm" id="add-coti">+ Enregistrer une cotisation</button>`)}
     <div class="card section-gap">
       <div class="card-title">💰 Cotisations de ${monthLabel(state.month)} (${list.length})</div>
       ${list.length ? `
@@ -585,14 +588,14 @@ async function renderCotisations() {
               <td class="muted">${c.date}</td>
               <td class="muted">${escapeHtml(c.note || '—')}</td>
               <td class="right mono amount-in">+ ${fmt(c.amount)}</td>
-              <td class="right"><button class="btn btn-danger btn-xs" data-del-coti="${c.id}">Suppr.</button></td>
+              <td class="right">${state.user.role === 'membre' ? '' : `<button class="btn btn-danger btn-xs" data-del-coti="${c.id}">Suppr.</button>`}</td>
             </tr>`).join('')}
         </tbody>
       </table></div>` : '<div class="empty">Aucune cotisation pour ce mois.</div>'}
     </div>
   `;
   bindMonthNav();
-  el('add-coti').addEventListener('click', () => cotiModal(members));
+  el('add-coti')?.addEventListener('click', () => cotiModal(members));
   el('view').querySelectorAll('[data-del-coti]').forEach(b => {
     b.addEventListener('click', async () => {
       if (!confirm('Supprimer cette cotisation ?')) return;
