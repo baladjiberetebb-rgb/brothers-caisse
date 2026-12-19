@@ -410,7 +410,7 @@ function bindMonthNav() {
    ========================================================================= */
 async function renderAccueil() {
   const role = state.user.role;
-  const ids = primaryTabsFor(role);
+  const ids = role === 'membre' ? primaryTabsFor(role) : [...primaryTabsFor(role), 'operations'];
   el('view').innerHTML = `
     <div class="accueil-hero">
       <div class="accueil-hello">Bonjour <strong>${escapeHtml(state.user.name)}</strong> 👋</div>
