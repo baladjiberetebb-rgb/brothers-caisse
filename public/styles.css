@@ -719,3 +719,25 @@ body { background: #eef4f8; color: #20394a; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Menu de l'en-tête */
+.topbar { position: relative; z-index: 110; }
+.header-menu { position: relative; }
+.header-menu summary { list-style: none; }
+.header-menu summary::-webkit-details-marker { display: none; }
+.header-menu[open] summary { background: rgba(255,255,255,.22); }
+.header-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 10px);
+  width: min(260px, calc(100vw - 28px)); max-height: min(70vh, 520px);
+  overflow-y: auto; padding: 8px; background: #fff; color: #20394a;
+  border: 1px solid #dce7ef; border-radius: 16px; box-shadow: var(--shadow-lg);
+}
+.header-menu-link, .menu-logout {
+  display: block; width: 100%; padding: 11px 12px; border: 0;
+  background: transparent; text-align: left; font: inherit; font-size: 14px;
+  font-weight: 600; color: #334b60; border-radius: 9px; cursor: pointer;
+}
+.header-menu-link:hover, .header-menu-link.active { background: #e5f1ff; color: #104b98; }
+.menu-logout { color: #b42318; border-top: 1px solid #e2e8f0; border-radius: 0 0 9px 9px; margin-top: 5px; }
+.menu-logout:hover { background: #fef2f2; }
+@media (max-width: 768px) { .topbar { position: sticky; } }

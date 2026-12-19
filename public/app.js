@@ -172,7 +172,19 @@ function onLoggedIn(r) {
 }
 
 el('btn-logout').addEventListener('click', logout);
+document.addEventListener('click', (event) => {
+  const menu = el('header-menu');
+  if (!menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', (event) => {
+  const menu = el('header-menu');
+  if (event.key === 'Escape' && menu.open) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
 function logout() {
+  el('header-menu').open = false;
   state.token = null;
   state.user = null;
   localStorage.removeItem('brothers_token');
@@ -300,6 +312,19 @@ const TAB_ICONS = {
 function renderTabs() {
   const role = state.user.role;
   const tabIds = ['accueil', ...tabsFor(role)];
+  const menuLinks = el('header-menu-links');
+  menuLinks.innerHTML = tabIds.map(id => {
+    const label = id === 'accueil' ? 'Accueil' : SECTIONS[id].label;
+    return `<button type="button" class="header-menu-link ${state.tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`;
+  }).join('');
+  menuLinks.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      el('header-menu').open = false;
+      state.tab = btn.dataset.tab;
+      renderTabs();
+      render();
+    });
+  });
   // Tabs du haut (desktop)
   el('tabs').innerHTML = tabIds.map(id => {
     const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
