@@ -208,7 +208,7 @@ async function startApp() {
   await fetchNotifications();
 
   renderTabs();
-  state.tab = 'dashboard';
+  state.tab = 'accueil';
   render();
 }
 
@@ -290,8 +290,17 @@ const SECTIONS = {
 };
 
 function tabsFor(role) {
-  if (role === 'membre') return ['dashboard', 'cotisations', 'bilan'];
-  return ['dashboard', 'members', 'cotisations', 'bilan'];
+  if (role === 'membre') return ['me', 'visites', 'rules', 'bilan'];
+  const finance = ['dashboard', 'cotisations', 'operations', 'bilan', 'status', 'rules'];
+  if (role === 'admin') finance.push('members', 'visites', 'settings');
+  if (role === 'comptable') finance.push('members', 'visites');
+  return finance;
+}
+
+// Navigation du bas mobile (4 onglets fixes)
+function bottomNavFor(role) {
+  if (role === 'membre') return ['accueil', 'bilan', 'rules', 'me'];
+  return ['accueil', 'cotisations', 'rules', 'me'];
 }
 
 const TAB_ICONS = {
@@ -301,22 +310,44 @@ const TAB_ICONS = {
 };
 
 function renderTabs() {
-  const ids = tabsFor(state.user.role);
-  const navigate = id => {
-    if (!ids.includes(id)) return;
-    el('header-menu').open = false;
-    state.tab = id;
-    renderTabs();
-    render();
-    window.scrollTo(0, 0);
-  };
-  const menu = el('header-menu-links');
-  menu.innerHTML = ids.map(id => `<button type="button" class="header-menu-link ${state.tab === id ? 'active' : ''}" data-tab="${id}">${SECTIONS[id].label}</button>`).join('');
-  el('tabs').innerHTML = ids.map(id => `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${SECTIONS[id].label}</button>`).join('');
-  el('bottom-nav').innerHTML = ids.map(id => `<button class="bottom-nav-item ${state.tab === id ? 'active' : ''}" data-tab="${id}"><span class="bn-icon">${TAB_ICONS[id]}</span><span>${SECTIONS[id].label}</span></button>`).join('');
-  [menu, el('tabs'), el('bottom-nav')].forEach(container => {
-    container.querySelectorAll('[data-tab]').forEach(button => {
-      button.addEventListener('click', () => navigate(button.dataset.tab));
+  const role = state.user.role;
+  const tabIds = ['accueil', ...tabsFor(role)];
+  const menuLinks = el('header-menu-links');
+  menuLinks.innerHTML = tabIds.map(id => {
+    const label = id === 'accueil' ? 'Accueil' : SECTIONS[id].label;
+    return `<button type="button" class="header-menu-link ${state.tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`;
+  }).join('');
+  menuLinks.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      el('header-menu').open = false;
+      state.tab = btn.dataset.tab;
+      renderTabs();
+      render();
+    });
+  });
+  // Tabs du haut (desktop)
+  el('tabs').innerHTML = tabIds.map(id => {
+    const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
+    return `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${t.label}</button>`;
+  }).join('');
+  el('tabs').querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => { state.tab = btn.dataset.tab; renderTabs(); render(); });
+  });
+  // Bottom-nav (mobile) : 4 onglets fixes
+  const bottomIds = bottomNavFor(role);
+  el('bottom-nav').innerHTML = bottomIds.map(id => {
+    const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
+    const active = state.tab === id || (id === 'accueil' && state.tab === 'accueil');
+    return `<button class="bottom-nav-item ${active ? 'active' : ''}" data-tab="${id}">
+      <span class="bn-icon">${TAB_ICONS[id] || '📌'}</span>
+      <span>${t.label}</span>
+    </button>`;
+  }).join('');
+  el('bottom-nav').querySelectorAll('.bottom-nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      renderTabs();
+      render();
     });
   });
 }
@@ -328,7 +359,7 @@ async function render() {
   try {
     const renderers = {
       accueil: renderAccueil,
-      dashboard: state.user.role === 'membre' ? renderMySpace : renderDashboard,
+      dashboard: renderDashboard,
       cotisations: renderCotisations,
       visites: renderVisites,
       operations: renderOperations,
@@ -471,6 +502,9 @@ async function renderDashboard() {
           <div class="muted">Cotisation mensuelle : <strong>${fmt(rep.cotisation_amount)}</strong></div>
         </div>
         ${late.length > 0 ? `<div class="section-gap"><button class="btn btn-gold btn-sm" id="send-reminders">📤 Envoyer des rappels aux retardataires (${late.length})</button></div>` : ''}
+        <div class="section-gap">
+          <button class="btn btn-ghost btn-sm" id="go-status">Voir le détail retard / avance →</button>
+        </div>
       </div>
     </div>
 
@@ -537,7 +571,7 @@ async function renderCotisations() {
     api('/cotisations?month=' + state.month)
   ]);
   el('view').innerHTML = `
-    ${monthNavBar(state.user.role === 'membre' ? '' : `<button class="btn btn-primary btn-sm" id="add-coti">+ Enregistrer une cotisation</button>`)}
+    ${monthNavBar(`<button class="btn btn-primary btn-sm" id="add-coti">+ Enregistrer une cotisation</button>`)}
     <div class="card section-gap">
       <div class="card-title">💰 Cotisations de ${monthLabel(state.month)} (${list.length})</div>
       ${list.length ? `
@@ -551,14 +585,14 @@ async function renderCotisations() {
               <td class="muted">${c.date}</td>
               <td class="muted">${escapeHtml(c.note || '—')}</td>
               <td class="right mono amount-in">+ ${fmt(c.amount)}</td>
-              <td class="right">${state.user.role === 'membre' ? '' : `<button class="btn btn-danger btn-xs" data-del-coti="${c.id}">Suppr.</button>`}</td>
+              <td class="right"><button class="btn btn-danger btn-xs" data-del-coti="${c.id}">Suppr.</button></td>
             </tr>`).join('')}
         </tbody>
       </table></div>` : '<div class="empty">Aucune cotisation pour ce mois.</div>'}
     </div>
   `;
   bindMonthNav();
-  el('add-coti')?.addEventListener('click', () => cotiModal(members));
+  el('add-coti').addEventListener('click', () => cotiModal(members));
   el('view').querySelectorAll('[data-del-coti]').forEach(b => {
     b.addEventListener('click', async () => {
       if (!confirm('Supprimer cette cotisation ?')) return;
