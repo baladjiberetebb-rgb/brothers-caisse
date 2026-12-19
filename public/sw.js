@@ -1,6 +1,6 @@
 // Service Worker — Caisse Brothers PWA
 // Cache les fichiers statiques pour fonctionnement hors-ligne (lecture seule)
-const CACHE = 'brothers-cache-v3';
+const CACHE = 'brothers-cache-v4';
 const ASSETS = [
   '/',
   '/index.html',
