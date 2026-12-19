@@ -4,8 +4,8 @@
   "description": "Gestion des cotisations et du fonds solidaire",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#18181b",
+  "background_color": "#eef4f8",
+  "theme_color": "#0754b6",
   "orientation": "portrait",
   "icons": [
     {

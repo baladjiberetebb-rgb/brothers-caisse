@@ -299,10 +299,10 @@ const TAB_ICONS = {
 
 function renderTabs() {
   const role = state.user.role;
-  const tabIds = tabsFor(role);
+  const tabIds = ['accueil', ...tabsFor(role)];
   // Tabs du haut (desktop)
   el('tabs').innerHTML = tabIds.map(id => {
-    const t = SECTIONS[id];
+    const t = id === 'accueil' ? { label: 'Accueil' } : SECTIONS[id];
     return `<button class="tab ${state.tab === id ? 'active' : ''}" data-tab="${id}">${t.label}</button>`;
   }).join('');
   el('tabs').querySelectorAll('.tab').forEach(btn => {
